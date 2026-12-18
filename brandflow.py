@@ -33,4 +33,4 @@ def flow(lang, compact=False):
         mobile+=f'<rect x="55" y="{y-21}" width="190" height="42" rx="9" fill="{fill}" stroke="#bdd8ea"/><text x="150" y="{y+6}" font-size="16">{labels[i]}</text>'
         if i:mobile+=f'<path fill="#00afff" d="M143 {y-32}h14l-7 10Z"/>'
     mobile+=f'<rect x="40" y="140" width="220" height="46" rx="10" fill="white" stroke="#bfd5e8"/><g transform="translate(54 152) scale(.11) translate(-30 -85)">{icon}</g><text x="165" y="168" font-size="14">{name}</text><text transform="translate(310 210) rotate(-90)" font-size="14">{labels[5]}</text></svg>'
-    return wide+mobile+'</div>' 
+    return wide+mobile+'</div>'
