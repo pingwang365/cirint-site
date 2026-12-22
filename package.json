@@ -1,0 +1,10 @@
+{
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "gsap": "3.15.1",
+    "three": "0.170.0"
+  },
+  "name": "cirint-site",
+  "private": true,
+  "version": "30.0.0"
+}
