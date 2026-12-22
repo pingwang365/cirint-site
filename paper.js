@@ -196,8 +196,8 @@ function resize(){
 }
 // Integrate the tangent of a unit-speed material curve, never its screen length.
 // Each pair of opposing pleats has equal arc length and returns to the platen.
-function shape(p){
- const phase=p-Math.floor(p),lift=Math.sin(PI*phase)**1.23
+function shape(p,release=1){
+ const phase=p-Math.floor(p),lift=release*Math.sin(PI*phase)**1.23
  let y=.5+p,z=0
  for(const f of faces){
   const pos=f.geo.attributes.position.array,col=f.color.array
@@ -314,13 +314,17 @@ function foldInk(offset){
 function turnPage(now){
  const dt=clamp((now-readLast)/1000,.001,.05);readLast=now
  const elapsed=clamp((now-openedAt)/610)
- const next=Math.max(0,reader.scrollTop/h)
+ const end=Math.max(0,(reader.scrollHeight-reader.clientHeight)/h)
+ const next=clamp(reader.scrollTop/h,0,end)
  if(reduced)readOffset=next
  else if(elapsed<1&&!next&&readOffset<0)readOffset=T.MathUtils.smoothstep(elapsed,0,1)-1
- else [readOffset,readVelocity]=advance(readOffset,readVelocity,next,dt,-1,Math.max(1,reader.scrollHeight/h-1))
+ else [readOffset,readVelocity]=advance(readOffset,readVelocity,next,dt,-1,end)
  const offset=readOffset-Math.floor(readOffset)
- shape(offset)
- foldInk(offset)
+ // Flatten the last partial fold without appending a blank sheet.
+ const release=readOffset<0?1:T.MathUtils.smoothstep(end-readOffset,0,.18)
+ shape(offset,release)
+ if(release===0)resetInk()
+ else foldInk(offset)
  previous=-1
  for(const f of faces)f.mesh.position.y=0
  if(R){R.shadowMap.needsUpdate=true;R.render(scene,cam)}else fallback()
@@ -753,8 +757,18 @@ const pages={
 const reader=document.createElement('dialog')
 function fitReader(){
  const source=reader.firstElementChild
- source.style.minHeight=''
- source.style.minHeight='calc('+Math.ceil(source.offsetHeight/h)*h+'px - 16vh)'
+ source.style.removeProperty('--space')
+ source.classList.remove('compact','short')
+ const gap=reader.clientHeight-source.offsetHeight
+ if(gap<0&&gap>-140){
+  source.classList.add('compact')
+  if(source.offsetHeight>reader.clientHeight)source.classList.remove('compact')
+ }else if(gap>0){
+  if(gap>150)source.classList.add('short')
+  const free=reader.clientHeight-source.offsetHeight-reader.clientHeight*.055
+  const rows=source.querySelectorAll(':scope > .entry').length
+  if(free>0)source.style.setProperty('--space',Math.min(28,free/(3+2*rows))+'px')
+ }
 }
 reader.addEventListener('scroll',wake,{passive:true})
 reader.id='reader';document.body.append(reader)
