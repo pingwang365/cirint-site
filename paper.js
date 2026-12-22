@@ -4,6 +4,7 @@ import {ScrollTrigger} from 'gsap/ScrollTrigger'
 gsap.registerPlugin(ScrollTrigger)
 const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n)), PI=Math.PI
 const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
+history.scrollRestoration='manual'
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 let seed=92344
 function rand(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
@@ -350,20 +351,43 @@ function stamp(n,show,hit=false){
  letters=n;cursor=show;impact=hit?1.52:0;print(faces[0]);wake()
 }
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
+let introRun=0,manualScroll=false
+for(const event of ['wheel','touchmove','pointerdown','keydown']){
+ addEventListener(event,()=>{manualScroll=true},{passive:true,capture:true})
+}
+function completeIntro(){
+ introRun++
+ finished=true
+ if(letters!==6||cursor)stamp(6,false)
+}
 async function intro(){
- await wait(800)
- if(finished)return
+ manualScroll=false
+ const run=++introRun
+ finished=false
+ stamp(0,false)
+ // Count time only while the page can paint, including tabs opened in background.
+ const pause=async ms=>{
+  let elapsed=0,last=0
+  while(elapsed<ms){
+   const now=await new Promise(requestAnimationFrame)
+   if(run!==introRun)return false
+   if(document.hidden){last=0;continue}
+   if(last)elapsed+=Math.min(now-last,80)
+   last=now
+  }
+  return true
+ }
+ if(!await pause(800))return
  stamp(0,true)
  for(let i=0;i<6;i++){
-  await wait([205,146,211,134,186,157][i])
-  if(finished)return
-  stamp(i+1,true,true)
+  if(!await pause([205,146,211,134,186,157][i]))return
+  stamp(i+1,true,!reduced)
  }
- for(let k=0;k<5;k++){
-  await wait(215);if(finished)return
+ if(!reduced)for(let k=0;k<5;k++){
+  if(!await pause(215))return
   stamp(6,k%2===1)
  }
- finished=true
+ completeIntro()
 }
 const navyLogo=new Image()
 navyLogo.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDYwIDIyMCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJjaXJpbnQiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0zMSAtODUpIj48ZyBmaWxsPSIjMDYxZDQyIj48cGF0aCBkPSJNMTU1IDEyNEgxMzRDMjQgMTI0LTkgMjcwIDkwIDI3MEgxMjBMMTMwIDIyOUgxMDRDNTggMjI5IDc4IDE2MiAxMjcgMTYySDE0NlpNMjA3IDEyNEgyMzFRMjQ2IDEyNCAyNDEgMTM5TDIzOCAxNTFRMjM1IDE2MiAyMjIgMTYySDE5OFpNMTgzIDIyOUgyMThRMjMxIDIyOSAyMjggMjQyTDIyNCAyNThRMjIxIDI3MCAyMDcgMjcwSDE3M1oiLz48L2c+PHBhdGggZmlsbD0iIzA2MWQ0MiIgZD0iTTE1MiA4N0gyMTZDMjMxIDg3IDIzMCAxMDkgMjE1IDEwOUgyMDRMMTYxIDI4M0gxNzNDMTg4IDI4MyAxODYgMzA0IDE3MyAzMDRIMTEwQzk1IDMwNCA5NyAyODMgMTExIDI4M0gxMjNMMTY1IDEwOUgxNTFDMTM2IDEwOSAxMzggODcgMTUyIDg3WiIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgtMTEwIC01OCkiPjxnIGZpbGw9IiMwNjFkNDIiPjxwYXRoIGQ9Ik01MTkgMTI0SDU1MlE1NjcgMTI0IDU2MyAxMzlMNTYwIDE1MFE1NTcgMTYyIDU0NCAxNjJINDg4QzQyOSAxNjIgNDE4IDIyNyA0NjkgMjI3SDUzMVE1NDUgMjI3IDU0MSAyNDJMNTM3IDI1OVE1MzQgMjcxIDUyMCAyNzFINDUyQzM0OCAyNzEgMzY4IDEyNCA1MTkgMTI0WiIvPgo8cGF0aCBkPSJNNjAwIDEyNEg2MjRRNjM4IDEyNCA2MzQgMTM5TDYwOCAyNTlRNjA1IDI3MSA1OTIgMjcxSDU2OFE1NTQgMjcxIDU1NyAyNTdMNTgzIDEzN1E1ODYgMTI0IDYwMCAxMjRaIE03MzcgMTIzSDc2MFE3NzQgMTIzIDc3MCAxMzlMNzY3IDE1MVE3NjQgMTYyIDc1MSAxNjJINzI3UTcwMCAxNjIgNjk0IDE4N0w2NzkgMjU4UTY3NiAyNzEgNjY0IDI3MUg2MzlRNjI1IDI3MSA2MjggMjU4TDY0NiAxNzZRNjU4IDEyMyA3MzcgMTIzWiBNODA2IDEyNEg4MzBRODQ1IDEyNCA4NDEgMTM5TDgxNSAyNTlRODEyIDI3MSA3OTkgMjcxSDc3NVE3NjAgMjcxIDc2MyAyNTdMNzkwIDEzN1E3OTMgMTI0IDgwNiAxMjRaIE04NDUgMjcxUTgzMSAyNzEgODM1IDI1Nkw4NTAgMTkwQzg2MCAxNDUgODkyIDEyMiA5NDUgMTIyQzEwMDAgMTIyIDEwMzAgMTQ5IDEwMTggMTk5TDEwMDUgMjU4UTEwMDIgMjcxIDk4OSAyNzFIOTY1UTk1MSAyNzEgOTU0IDI1N0w5NjggMTk1Qzk3NiAxNTMgOTA5IDE1NCA5MDAgMTkyTDg4NiAyNThRODgzIDI3MSA4NzEgMjcxWiBNMTA3OCA4MEgxMTAxUTExMTQgODAgMTExMCA5NEwxMTA2IDExNFExMTA0IDEyMiAxMTEyIDEyMkgxMTU1UTExNjkgMTIyIDExNjUgMTM3TDExNjIgMTQ5UTExNTkgMTYxIDExNDcgMTYxSDExMDFRMTA5NSAxNjEgMTA5NCAxNjhMMTA4NyAyMDFRMTA4MSAyMjYgMTExMSAyMjZIMTE1NVExMTY5IDIyNiAxMTY1IDI0MEwxMTYxIDI1OFExMTU4IDI3MCAxMTQ1IDI3MEgxMDk1UTEwMjAgMjcwIDEwMzcgMjAwTDEwNjAgOTRRMTA2MyA4MCAxMDc4IDgwWiIvPjwvZz4KPHBhdGggZmlsbD0iIzA2MWQ0MiIgZD0iTTYxNCA2NUg2MzVRNjUwIDY1IDY0NiA4MEw2NDIgOTdRNjM5IDExMSA2MjUgMTExSDYwNFE1OTAgMTExIDU5MyA5N0w1OTcgNzlRNjAwIDY1IDYxNCA2NVogTTgyMSA2NUg4NDJRODU3IDY1IDg1MyA4MEw4NDkgOTdRODQ2IDExMSA4MzIgMTExSDgxMVE3OTcgMTExIDgwMCA5N0w4MDQgNzlRODA3IDY1IDgyMSA2NVoiLz48L2c+PC9zdmc+'
@@ -372,15 +396,19 @@ function menuY(i){return .254+i*menuStep()}
 async function start(){
  await navyLogo.decode()
  await Promise.all([document.fonts.load('400 100px "IBM Plex Sans"'),document.fonts.load('100px "Space Mono"'),document.fonts.load('700 100px "Space Mono"'),document.fonts.load('bold 100px "IBM Plex Sans"')])
- finished=reduced||scrollY>0;letters=finished?6:0
+ scrollTo(0,0)
+ finished=!!location.hash&&location.hash!=="#home";letters=finished?6:0
  goal=p=clamp(scrollY/(document.documentElement.scrollHeight-innerHeight))*5
  resize();ready=true
  ScrollTrigger.create({start:0,end:'max',onUpdate(self){
+  if(!finished&&!manualScroll&&self.progress>0){
+   goal=0;scrollTo(0,0);return
+  }
   goal=self.progress*5
-  if(goal>.002&&!finished){finished=true;stamp(6,false)}
+  if(goal>.12&&!finished)completeIntro()
   wake()
  }})
- if(location.hash){finished=true;stamp(6,false);route()}else if(!finished)intro()
+ route()
 }
 let timer
 addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>{if(ready){resetPunch();resize();ScrollTrigger.refresh();if(showing&&!stageReady)puncture(1)}},130)})
@@ -739,8 +767,12 @@ function route(){
   if(!pages[key])for(const f of faces.slice(0,3))print(f)
   previous=-1;wake()
  }
- if(key==='why-cirint'){history.replaceState(null,'','#index');enterStory();return}
- if(!pages[key]){go(key==='home'?0:1);return}
+ if(key==='why-cirint'){completeIntro();history.replaceState(null,'','#index');enterStory();return}
+ if(!key||key==='home'){
+  go(0);goal=0;intro();return
+ }
+ completeIntro()
+ if(!pages[key]){go(1);return}
  const [title,lead,copy]=pages[key]
  impact=0
  const parent=articles[key]?'articles':Object.keys(routes).find(k=>routes[k]===key)
